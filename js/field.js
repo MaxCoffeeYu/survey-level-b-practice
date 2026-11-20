@@ -92,7 +92,7 @@
         const fi = t.__seq.f.findIndex(r => r.pt === p && r.ty === 'is'), bi = t.__seq.b.findIndex(r => r.pt === p && r.ty === 'is');
         sc.override['H' + p] = sc.override[`f${fi}_Ha`] = sc.override[`b${bi}_Ha`] = r3(pts[p].H);
       });
-      sc.hint = '往測：測站1→6 依序（測站2 觀測間視 B、C，測站5 觀測 D，測站6 觀測 E）。返測切換為「返測」後由測站6(1\')開始。返測時轉點尺墊重新擺置。';
+      sc.hint = '往測：測站1→6 依序（測站2 觀測間視 B、C，測站5 觀測 D，測站6 觀測 E）。轉點須先請持尺員放置尺墊才能立尺；往測完成後收起所有尺墊，在右上路線面板按「改做返測」，由測站6(1\')開始，尺墊須重新擺放。';
       return sc;
     },
 
@@ -157,7 +157,7 @@
       sc.perfect = { fA_bs: 1.5, fT_fs: HA + 1.5 - T1, fT_bs: 1.5, fB_fs: T1 + 1.5 - HB, bB_bs: 1.5, bT_fs: HB + 1.5 - T2, bT_bs: 1.5, bA_fs: T2 + 1.5 - HA, gB_bs: 1.5 };
       for (const p in grid) sc.perfect['g' + p] = HB + 1.5 - pts[p].H;
       sc.override = { HB: r3(HB) }; for (const p in grid) sc.override['H' + p] = r3(pts[p].H);
-      sc.hint = '往測：A→TP1→B；返測：B→TP2→A（轉點不可同一位置）。最後於方格區設站，後視 B，依序觀測 C～O。';
+      sc.hint = '往測：A→TP1→B；返測：B→TP2→A（轉點不可同一位置，須先請持尺員放置尺墊才能立尺）。最後於方格區設站，後視 B，依序觀測 C～O。';
       return sc;
     }
   };
@@ -253,7 +253,7 @@
           <svg id="pano" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet"></svg>
           <div class="fld-status">
             <span>${cur ? `測站：<b>${esc(cur.label)}</b>　${f.cur.leveled ? '已整置' : '<span style="color:#c62828">尚未整置</span>'}` : '尚未架設儀器'}</span>
-            ${f.scene.phases ? `<span class="seg-s"><button data-phase="f" class="${f.phase === 'f' ? 'on' : ''}">往測</button><button data-phase="b" class="${f.phase === 'b' ? 'on' : ''}">返測</button></span>` : ''}
+            ${f.scene.phases ? `<span class="phase-tag">目前：${f.phase === 'b' ? '返測' : '往測'}</span>` : ''}
           </div>
           <div class="fld-map" id="miniMap" title="點選開啟場地圖並移站"></div>
           <button class="btn fld-move" id="btnMove">移站／選擇測站</button>
@@ -262,6 +262,7 @@
           <button class="fld-book" id="btnBook" title="記錄本"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 17a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 10h6"/></svg><span>${f.scene.kind === 'stake' ? '放樣資料' : '記錄本'}</span></button>
           <div class="fld-turn"><button class="btn" id="btnL">◀ 左轉</button>${isTheo(f) ? '<button class="btn" id="btnL1">◀ 1°</button>' : ''}<span id="hdg"></span>${isTheo(f) ? '<button class="btn" id="btnR1">1° ▶</button>' : ''}<button class="btn" id="btnR">右轉 ▶</button></div>
           ${isTheo(f) ? '<div class="pano-lcd" id="panoLcd"></div>' : ''}
+          ${routeOf() ? '<div class="route" id="route"></div>' : ''}
           <div class="fld-hint" id="fldHint">${esc(f.scene.hint)}　<b>拖曳畫面可轉向，點選樁位可照準讀尺。</b></div>
         </div>
       </div>
@@ -278,10 +279,10 @@
     $('#btnL').onclick = () => turn(-40);
     $('#btnR').onclick = () => turn(40);
     if ($('#btnL1')) { $('#btnL1').onclick = () => turn(-1); $('#btnR1').onclick = () => turn(1); }
-    $$('[data-phase]').forEach(b => b.onclick = () => { f.phase = b.dataset.phase; app.saveDraft(); renderField(); app.toast(f.phase === 'f' ? '目前作業：往測' : '目前作業：返測（轉點尺墊已重新擺置）'); });
     bindPano();
     drawPano();
     drawMini();
+    drawRoute();
   }
   function turn(da) { const f = fs(); f.az = S.norm360(f.az + da); drawPano(); drawMini(); A().saveDraft(); }
   const isTheo = f => f.scene.kind === 'theo' || f.scene.kind === 'stake';
@@ -348,7 +349,8 @@
       const yb = yOf(gH);
       const k = Math.max(0.55, Math.min(1.4, 30 / d));
       let shape = '';
-      if (p.kind === 'tp') shape = `<ellipse cx="${x}" cy="${yb}" rx="${Math.max(6, 0.15 / d * FOC)}" ry="${Math.max(2, 0.05 / d * FOC)}" fill="#3a3a3a"/>`;
+      if (p.kind === 'tp' && padOn(id)) shape = `<ellipse cx="${x}" cy="${yb}" rx="${Math.max(6, 0.15 / d * FOC)}" ry="${Math.max(2, 0.05 / d * FOC)}" fill="#3a3a3a"/><ellipse cx="${x}" cy="${yb - Math.max(1.5, 0.02 / d * FOC)}" rx="${Math.max(2, 0.03 / d * FOC)}" ry="${Math.max(1, 0.012 / d * FOC)}" fill="#777"/>`;
+      else if (p.kind === 'tp') { const fh = Math.max(18, 0.6 / d * FOC), fw = Math.max(9, 0.22 / d * FOC); shape = `<line x1="${x}" y1="${yb}" x2="${x}" y2="${yb - fh}" stroke="#555" stroke-width="1.5"/><path d="M${x} ${yb - fh} l${fw} ${fw * 0.35} l${-fw} ${fw * 0.7} z" fill="#f97316"/><ellipse cx="${x}" cy="${yb}" rx="${Math.max(6, 0.15 / d * FOC)}" ry="${Math.max(2, 0.05 / d * FOC)}" fill="none" stroke="#f97316" stroke-width="1.5" stroke-dasharray="3 2"/>`; }
       else { const yt = yOf(gH + 0.25); shape = `<rect x="${x - Math.max(3, 0.03 / d * FOC)}" y="${yt}" width="${Math.max(6, 0.06 / d * FOC)}" height="${Math.max(3, yb - yt)}" fill="#c8a165" stroke="#6b4f2a"/>`; }
       let rod = '';
       if (sc.kind === 'theo') rod = TH().panoTarget(p, id, x, yOf, gH, d, FOC);
@@ -360,7 +362,7 @@
         rod += `<g stroke="#334" stroke-width="${Math.max(1.5, hs / 40)}" fill="none"><circle cx="${hx}" cy="${yb - hs * 0.93}" r="${hs * 0.06}" fill="#f2c9a0"/><line x1="${hx}" y1="${yb - hs * 0.87}" x2="${hx}" y2="${yb - hs * 0.45}"/><line x1="${hx}" y1="${yb - hs * 0.45}" x2="${hx - hs * 0.08}" y2="${yb}"/><line x1="${hx}" y1="${yb - hs * 0.45}" x2="${hx + hs * 0.08}" y2="${yb}"/><line x1="${hx}" y1="${yb - hs * 0.75}" x2="${x + wd / 2}" y2="${yb - hs * 0.7}"/></g>`;
         void yt;
       }
-      const lbl = ptLabel(p);
+      const lbl = ptLabel(p) + (p.kind === 'tp' && !padOn(id) ? ' 位置（未放尺墊）' : '');
       const fw = Math.max(26, lbl.length * 13) * k, fh = 24 * k, ly = Math.min(yb, HH) - 34 * k - (f.aimed === id ? 0 : 0);
       g += `<g class="pt${d > MAX_SIGHT ? ' far' : ''}" data-pt="${id}">${rod}${shape}
         <line x1="${x}" y1="${ly + fh}" x2="${x}" y2="${yb}" stroke="#333" stroke-width="1"/>
@@ -405,7 +407,7 @@
     let g = `<rect width="${w}" height="${h}" fill="#e7efd9"/>`;
     for (const id in sc.pts) {
       const p = sc.pts[id];
-      g += p.kind === 'tp' ? `<rect x="${X(p.x) - 4}" y="${Y(p.y) - 4}" width="8" height="8" fill="#e0a800" stroke="#333"/>` : `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${big ? 5 : 3}" fill="#c8a165" stroke="#333"/>`;
+      g += p.kind === 'tp' ? `<rect x="${X(p.x) - 4}" y="${Y(p.y) - 4}" width="8" height="8" fill="${padOn(id) ? '#333' : '#fff4c2'}" stroke="${padOn(id) ? '#111' : '#e0a800'}" stroke-width="1.5"/>` : `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${big ? 5 : 3}" fill="#c8a165" stroke="#333"/>`;
       if (big || p.kind !== 'tp') g += `<text x="${X(p.x) + 6}" y="${Y(p.y) - 5}" font-size="${big ? 13 : 9}" font-weight="700">${esc(big ? ptLabel(p) : p.label.split(' ')[0])}</text>`;
     }
     for (const id in sc.stations) {
@@ -426,7 +428,7 @@
     $('#ovl').innerHTML = `<div class="ovl"><div class="ovl-box map-box">
       <div class="ovl-h"><b>場地圖：選擇測站架設儀器</b>${first ? '' : '<button class="btn" data-close>關閉</button>'}</div>
       <div class="map-svg">${planSVG(760, 440, true)}</div>
-      <p class="note">藍色圓圈為可架設儀器的位置（深藍＝目前測站，淺藍＝已使用過）。黃色方塊為轉點（尺墊）。每次移站都需要重新整置儀器，儀器高會改變。</p>
+      <p class="note">藍色圓圈為可架設儀器的位置（深藍＝目前測站，淺藍＝已使用過）。方塊為轉點位置（黑＝已放尺墊，淡黃＝尚未放置）。每次移站都需要重新整置儀器，儀器高會改變。</p>
       <p class="note"><b>作業提示：</b>${esc(f.scene.hint)}</p></div></div>`;
     $$('#ovl [data-close]').forEach(b => b.onclick = closeOverlays);
     $$('#ovl .stn').forEach(el => el.onclick = () => setupAt(el.dataset.st));
@@ -461,14 +463,116 @@
     };
   }
 
+  /* ---------------- 尺墊（轉點）與觀測路線（3.2 版） ----------------
+   * 轉點位置為建議位置；須自行「放置尺墊」才能立尺，前後視都讀完才可收起。
+   * 重新放置的尺墊會有數 mm 的高程變化（與實際作業相同）。
+   * 路線：[測站, 名稱, 後視, [間視], 前視] */
+  const ROUTES = {
+    7: {
+      f: [['s1', '測站1', 'A', [], 'S1'], ['s2', '測站2', 'S1', ['B', 'C'], 'S2'], ['s3', '測站3', 'S2', [], 'S3'], ['s4', '測站4', 'S3', [], 'S4'], ['s5', '測站5', 'S4', ['D'], 'S5'], ['s6', '測站6', 'S5', ['E'], 'A']],
+      b: [['s6', "測站1'", 'A', ['E'], 'S5'], ['s5', "測站2'", 'S5', ['D'], 'S4'], ['s4', "測站3'", 'S4', [], 'S3'], ['s3', "測站4'", 'S3', [], 'S2'], ['s2', "測站5'", 'S2', ['C', 'B'], 'S1'], ['s1', "測站6'", 'S1', [], 'A']]
+    },
+    10: {
+      f: [['s1', '往測①', 'A', [], 'T1'], ['s2', '往測②', 'T1', [], 'B'], ['s3', '返測①', 'B', [], 'T2'], ['s4', '返測②', 'T2', [], 'A'], ['sg', '方格區', 'B', ['C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'], null]]
+    }
+  };
+  const phaseKey = () => (fs().scene.phases && fs().phase === 'b' ? 'b' : 'f');
+  function routeOf() { const t = A().st.task; return t && ROUTES[t.id] ? ROUTES[t.id][phaseKey()] : null; }
+  function padOn(id) { const f = fs(), r = f.pads && f.pads[id]; return !!(r && r.on && r.ph === phaseKey()); }
+  function logRead(id) {
+    const f = fs(), ph = phaseKey();
+    f.reads = f.reads || {}; f.reads[ph] = f.reads[ph] || {};
+    const a = f.reads[ph][f.cur.id] = f.reads[ph][f.cur.id] || [];
+    if (!a.includes(id)) a.push(id);
+  }
+  const wasRead = (st, id) => { const r = fs().reads && fs().reads[phaseKey()]; return !!(r && r[st] && r[st].includes(id)); };
+  function padMenu(id) {
+    const p = fs().scene.pts[id];
+    $('#ovl').innerHTML = `<div class="ovl"><div class="ovl-box">
+      <div class="ovl-h"><b>${esc(ptLabel(p))} 位置：尚未放置尺墊</b><button class="btn" data-close>取消</button></div>
+      <p class="note">轉點必須先放置尺墊（鐵墊）並用力踩穩，水準尺再立在尺墊頂端的凸點上。尺墊放好後，要等「前一站的前視」與「下一站的後視」都讀完才能收起。</p>
+      <div style="text-align:right"><button class="btn primary" id="padPut">請持尺員在此放置尺墊</button></div></div></div>`;
+    $('#ovl [data-close]').onclick = closeOverlays;
+    $('#padPut').onclick = () => { placePad(id); closeOverlays(); aimAt(id); };
+  }
+  function placePad(id) {
+    const f = fs(), ph = phaseKey(), p = f.scene.pts[id];
+    f.pads = f.pads || {};
+    const r = f.pads[id] = f.pads[id] || { cnt: {} };
+    if (r.on && r.ph === ph) return;
+    r.cnt[ph] = (r.cnt[ph] || 0) + 1;
+    if (r.cnt[ph] > 1) {
+      // 重新擺放：尺墊頂高程改變數 mm，真值隨之更新
+      const dh = S.rand(-0.006, 0.006);
+      if (p.Hf !== undefined) { if (ph === 'b') p.Hb += dh; else { p.Hf += dh; p.H = p.Hf; } } else p.H += dh;
+      retruth();
+    }
+    r.on = true; r.ph = ph;
+    A().saveDraft(); drawPano(); drawMini(); drawRoute();
+    A().toast(`${ptLabel(p)} 已放置尺墊並踩穩`);
+  }
+  function pickPad(id) {
+    const f = fs(), p = f.scene.pts[id], rt = routeOf() || [];
+    const need = rt.filter(r => (r[2] === id || r[4] === id) && !wasRead(r[0], id));
+    if (need.length && !confirm(`${ptLabel(p)} 尚未完成觀測（${need.map(r => `${r[1]}的${r[2] === id ? '後視' : '前視'}`).join('、')}）。\n收起後再放置，尺墊高度會改變，已讀的數據就要重測。確定收起？`)) return;
+    f.pads[id].on = false;
+    const rd = f.reads && f.reads[phaseKey()];
+    if (rd) for (const st in rd) rd[st] = rd[st].filter(x => x !== id);
+    if (f.aimed === id) f.aimed = null;
+    A().saveDraft(); drawPano(); drawMini(); drawRoute();
+    A().toast(`已收起 ${ptLabel(p)} 的尺墊`);
+  }
+  /** 依目前尺墊高程重算理想觀測與真值（試題七、十） */
+  function retruth() {
+    const f = fs(), sc = f.scene, t = A().st.task, pts = sc.pts;
+    if (t.id === 7) {
+      const Hf = { A: pts.A.H, B: pts.B.H, C: pts.C.H, D: pts.D.H, E: pts.E.H }, Hb = Object.assign({}, Hf);
+      for (let i = 1; i <= 5; i++) { Hf['TP' + i] = pts['S' + i].Hf; Hb[`TP${6 - i}'`] = pts['S' + i].Hb; }
+      sc.perfect = Object.assign(LK.simulate('f', t.__seq.f, Hf, 0).obsPerfect, LK.simulate('b', t.__seq.b, Hb, 0).obsPerfect);
+    } else if (t.id === 10) {
+      const HA = pts.A.H, HB = pts.B.H, T1 = pts.T1.H, T2 = pts.T2.H;
+      Object.assign(sc.perfect, { fT_fs: HA + 1.5 - T1, fB_fs: T1 + 1.5 - HB, bT_fs: HB + 1.5 - T2, bA_fs: T2 + 1.5 - HA });
+    }
+    f.truth = truthOf(t, sc);
+  }
+  function setPhase(ph) {
+    const f = fs();
+    if (Object.keys(f.pads || {}).some(id => f.pads[id].on)) return A().toast('請先收起所有尺墊（返測時轉點必須重新擺放）');
+    f.phase = ph; f.aimed = null;
+    A().saveDraft(); renderField();
+    A().toast(ph === 'b' ? "開始返測：由測站1'（原測站6）出發，轉點尺墊請重新放置" : '回到往測');
+  }
+  let routeOpen = innerWidth > 760;
+  function drawRoute() {
+    const box = $('#route'), rt = routeOf(); if (!box || !rt) return;
+    const f = fs(), sc = f.scene;
+    const lab = id => esc(ptLabel(sc.pts[id]));
+    const it = (st, id, role) => `<span class="rt-i${wasRead(st, id) ? ' ok' : ''}${sc.pts[id].kind === 'tp' ? (padOn(id) ? ' pad' : ' nopad') : ''}" title="${role}">${wasRead(st, id) ? '✓' : ''}${lab(id)}</span>`;
+    const rows = rt.map(([st, name, bs, is, fsp]) => `<div class="rt-row${f.cur && f.cur.id === st ? ' cur' : ''}"><b>${esc(name)}</b>
+      後 ${it(st, bs, '後視')}${is.length ? ` 間 ${is.map(x => it(st, x, '間視')).join('')}` : ''}${fsp ? ` 前 ${it(st, fsp, '前視')}` : ''}</div>`).join('');
+    const tps = Object.keys(sc.pts).filter(id => sc.pts[id].kind === 'tp' && rt.some(r => r[2] === id || r[4] === id));
+    const pads = tps.map(id => `<div class="rt-pad"><span>${lab(id)}</span>${padOn(id) ? `<em class="on">已放置</em><button class="btn" data-pick="${id}">收起</button>` : `<em>未放置</em><button class="btn" data-put="${id}">放置</button>`}</div>`).join('');
+    box.innerHTML = `<div class="rt-h"><b>觀測路線${sc.phases ? `（${f.phase === 'b' ? '返測' : '往測'}）` : ''}</b><button class="btn" id="rtTog">${routeOpen ? '收合' : '展開'}</button></div>
+      ${routeOpen ? `<div class="rt-body">${rows}<div class="rt-sub">尺墊</div>${pads}
+        ${sc.phases ? `<div class="rt-ph">${f.phase === 'b' ? '<button class="btn" data-ph="f">回到往測</button>' : '<button class="btn primary" data-ph="b">改做返測</button>'}</div>` : ''}
+        <div class="rt-note">✓＝已從該測站照準讀尺。尺墊要等前視、後視都讀完才可收起。</div></div>` : ''}`;
+    $('#rtTog').onclick = () => { routeOpen = !routeOpen; drawRoute(); };
+    $$('#route [data-put]').forEach(b => b.onclick = () => placePad(b.dataset.put));
+    $$('#route [data-pick]').forEach(b => b.onclick = () => pickPad(b.dataset.pick));
+    $$('#route [data-ph]').forEach(b => b.onclick = () => setPhase(b.dataset.ph));
+  }
+
+
   /* ---------------- 望遠鏡 ---------------- */
   let scope = null;
   function aimAt(id) {
     const f = fs(); if (!f.cur) return;
     if (f.scene.kind === 'theo') { f.aimed = id; TH().aim(id); drawPano(); return; }
     if (f.scene.kind === 'stake') { SK().scope(id); return; }
+    if (f.scene.pts[id].kind === 'tp' && !padOn(id)) { padMenu(id); return; }
     const { d } = readingOf(id);
-    f.aimed = id; drawPano();
+    logRead(id);
+    f.aimed = id; drawPano(); drawRoute();
     scope = { id, aim: S.pick([-1, 1]) * S.rand(70, 170) };
     if (d > MAX_SIGHT) { A().toast(`與 ${ptLabel(f.scene.pts[id])} 點距離約 ${Math.round(d)} m，超過 ${MAX_SIGHT} m，影像太小無法讀數，請移站。`); }
     renderScope();
@@ -601,5 +705,5 @@
   }
 
   G.FIELD = { supports, enter, reset, adjustGrade, forceEnd, SCENES, readingOf, truthOf, scopeSVG,
-    _: { fs, closeOverlays, renderField, drawPano, drawMini, openBook, ptLabel, ptH, terrain, MAX_SIGHT, openMap } };
+    _: { fs, closeOverlays, renderField, drawPano, drawMini, openBook, ptLabel, ptH, terrain, MAX_SIGHT, openMap, aimAt, readingOf, placePad, pickPad, setPhase, routeOf } };
 })(window);

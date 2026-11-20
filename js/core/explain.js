@@ -17,11 +17,13 @@
   /** 兩點反算 */
   const invAz = (from, to, V, nk = p => [p + 'N', p + 'E']) => {
     const [fN, fE] = nk(from), [tN, tE] = nk(to);
-    return X(`φ = tan⁻¹(ΔE / ΔN)，依 ΔE、ΔN 正負判斷象限`, `ΔE = ${n(V(tE))} − ${n(V(fE))} = ${ns(V(tE) - V(fE))}，ΔN = ${n(V(tN))} − ${n(V(fN))} = ${ns(V(tN) - V(fN))}`, [fN, fE, tN, tE]);
+    return Object.assign(X(`φ = tan⁻¹(ΔE / ΔN)，依 ΔE、ΔN 正負判斷象限`, `ΔE = ${n(V(tE))} − ${n(V(fE))} = ${ns(V(tE) - V(fE))}，ΔN = ${n(V(tN))} − ${n(V(fN))} = ${ns(V(tN) - V(fN))}`, [fN, fE, tN, tE]),
+      { pol: { kind: 'az', from, to, N1: V(fN), E1: V(fE), N2: V(tN), E2: V(tE) } });
   };
   const invDist = (from, to, V, nk = p => [p + 'N', p + 'E']) => {
     const [fN, fE] = nk(from), [tN, tE] = nk(to);
-    return X('距離 = √(ΔN² + ΔE²)', `√[(${n(V(tN))} − ${n(V(fN))})² + (${n(V(tE))} − ${n(V(fE))})²]`, [fN, fE, tN, tE]);
+    return Object.assign(X('距離 = √(ΔN² + ΔE²)', `√[(${n(V(tN))} − ${n(V(fN))})² + (${n(V(tE))} − ${n(V(fE))})²]`, [fN, fE, tN, tE]),
+      { pol: { kind: 'dist', from, to, N1: V(fN), E1: V(fE), N2: V(tN), E2: V(tE) } });
   };
   const EX = {};
 
@@ -138,7 +140,8 @@
     if (k === 'aream2') return X('坐標法面積 A = ½|NA(EB−EC) + NB(EC−EA) + NC(EA−EB)|', `½|${n(a.NA)}(${n(a.EB)}−${n(a.EC)}) + ${n(a.NB)}(${n(a.EC)}−${n(a.EA)}) + ${n(a.NC)}(${n(a.EA)}−${n(a.EB)})|`, P6);
     if (k === 'area') return X('坪 = m² × 0.3025', `${S.fmtNum(a.aream2, 2)} × 0.3025`, ['aream2']);
     if (k === 'angInA') return X('∠A = |φAC − φAB|（取內角）', `φAB = ${d(S.azNE({ N: a.NA, E: a.EA }, { N: a.NB, E: a.EB }))}，φAC = ${d(S.azNE({ N: a.NA, E: a.EA }, { N: a.NC, E: a.EC }))}`, P6);
-    if (k === 'dBC') return X('BC = √(ΔN² + ΔE²)', `√[(${n(a.NC)} − ${n(a.NB)})² + (${n(a.EC)} − ${n(a.EB)})²]`, ['NB', 'EB', 'NC', 'EC']);
+    if (k === 'dBC') return Object.assign(X('BC = √(ΔN² + ΔE²)', `√[(${n(a.NC)} − ${n(a.NB)})² + (${n(a.EC)} − ${n(a.EB)})²]`, ['NB', 'EB', 'NC', 'EC']),
+      { pol: { kind: 'dist', from: 'B', to: 'C', N1: a.NB, E1: a.EB, N2: a.NC, E2: a.EC } });
     if (k === 'dHBC') return X('ΔHBC = HC − HB', `${n(a.HC)} − ${n(a.HB)}`, ['HC', 'HB']);
     if (k === 'gBC') return X('gBC = ΔHBC / BC × 100%', `${ns(a.dHBC)} / ${n(a.dBC)} × 100%`, ['dHBC', 'dBC']);
     if (k === 'dV') return X('ΔV = A / 3 × [(HA−Hd) + (HB−Hd) + (HC−Hd)]', `${S.fmtNum(a.aream2, 2)} / 3 × [(${n(a.HA)}−${n(V('Hd'))}) + (${n(a.HB)}−${n(V('Hd'))}) + (${n(a.HC)}−${n(V('Hd'))})]`, ['aream2', 'HA', 'HB', 'HC', 'Hd']);
@@ -166,8 +169,9 @@
     const sx = { phiSA: ['A', 'az'], dSA: ['A', 'd'], phiSP: ['P', 'az'], dSP: ['P', 'd'] }[k];
     if (sx) {
       const [p, ty] = sx, deps = ['SN', 'SE', 'N' + p, 'E' + p];
-      return ty === 'az' ? X('φ = tan⁻¹(ΔE / ΔN)，依象限修正', `ΔE = ${n(a['E' + p])} − ${n(V('SE'))}，ΔN = ${n(a['N' + p])} − ${n(V('SN'))}`, deps)
-        : X('距離 = √(ΔN² + ΔE²)', `√[(${n(a['N' + p])} − ${n(V('SN'))})² + (${n(a['E' + p])} − ${n(V('SE'))})²]`, deps);
+      const pol = { kind: ty === 'az' ? 'az' : 'dist', from: 'S', to: p, N1: V('SN'), E1: V('SE'), N2: a['N' + p], E2: a['E' + p] };
+      return Object.assign(ty === 'az' ? X('φ = tan⁻¹(ΔE / ΔN)，依象限修正', `ΔE = ${n(a['E' + p])} − ${n(V('SE'))}，ΔN = ${n(a['N' + p])} − ${n(V('SN'))}`, deps)
+        : X('距離 = √(ΔN² + ΔE²)', `√[(${n(a['N' + p])} − ${n(V('SN'))})² + (${n(a['E' + p])} − ${n(V('SE'))})²]`, deps), { pol });
     }
     if (k === 'setA') return X('測設角 = φSA − φSF（自 F 順時針旋轉）', `${d(a.phiSA)} − ${d(a.phiSF)}`, ['phiSA', 'phiSF']);
     if (k === 'setP') return X('測設角 = φSP − φSF（自 F 順時針旋轉）', `${d(a.phiSP)} − ${d(a.phiSF)}`, ['phiSP', 'phiSF']);

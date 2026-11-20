@@ -61,6 +61,7 @@
 
   /* ---------------- 首頁：選擇題型 ---------------- */
   function viewHome() {
+    if (G.CALC) G.CALC.close();
     document.title = '工程測量乙級術科練習';
     $('#app').innerHTML = `
       <div class="wrap">
@@ -77,6 +78,7 @@
 
   /* ---------------- 選擇模式 ---------------- */
   function viewMode(t, fieldMsg) {
+    if (G.CALC) G.CALC.close();
     document.title = `${t.title}｜選擇模式`;
     $('#app').innerHTML = `
       <div class="bar"><div class="bar-in"><a class="btn" href="#/">← 選擇試題</a><h1 class="serif">${esc(taskName(t))}<small>試題編號 ${t.code}　檢定時間 ${t.time} 分鐘</small></h1>
@@ -157,7 +159,7 @@
       : `<button class="btn" id="btnRestart">重新開始</button><button class="btn primary" id="btnSubmit"${st.submitted ? ' disabled' : ''}>${st.submitted ? '已完成' : '完成並檢核'}</button>`;
     $('#app').innerHTML = `
       <div class="bar"><div class="bar-in"><a class="btn" href="#/t${t.id}">← 選擇模式</a>
-        <h1 class="serif">${esc(taskName(t))}<small>${MODES[mode].name}${mode === 'guide' ? '（官方範例數據）' : ''}</small></h1>${actions}</div></div>
+        <h1 class="serif">${esc(taskName(t))}<small>${MODES[mode].name}${mode === 'guide' ? '（官方範例數據）' : ''}</small></h1><button class="btn calc-btn" id="btnCalc" title="開啟／關閉計算機"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/></svg>計算機</button>${actions}</div></div>
       <div class="papers form-root" id="papers">
         <div id="rubricSlot"></div>
         <section class="paper">${hdr('試題')}
@@ -187,6 +189,7 @@
     papers.addEventListener('mouseover', e => { const el = e.target.closest('[data-k]'); if (el && st.submitted) showTip(el); });
     papers.addEventListener('mouseout', e => { const el = e.target.closest('[data-k]'); if (el && !el.contains(e.relatedTarget) && document.activeElement !== el) hideTip(); });
     papers.addEventListener('focusin', e => { const el = e.target.closest('[data-k]'); if (!el) return; if (st.submitted) showTip(el); else if (st.mode === 'guide') guideJump(el.dataset.k); });
+    $('#btnCalc').onclick = () => G.CALC.toggle();
     const ct = $('#calcText'); if (ct) ct.addEventListener('input', () => { st.calcText = ct.value; saveDraft(); });
     $('#btnSubmit').onclick = () => {
       if (st.submitted) return;
@@ -349,7 +352,7 @@
       const stu = values()[k], ref = a[k];
       const ok = isRight(def, stu, ref);
       const upBad = ex.deps.filter(x => st.defs[x] && st.defs[x].role === 'ans' && !isRight(st.defs[x], values()[x], a[x]));
-      html = `<b class="h">${esc(st.labels[k] || k)}</b>${esc(ex.f)}<div class="s">= ${esc(ex.s)}</div><div class="r">= ${esc(typeof ref === 'number' && isFinite(ref) ? F.fmtVal(def, ref) : '（空白）')}</div>
+      html = `<b class="h">${esc(st.labels[k] || k)}</b>${ex.pol ? `<div class="s">計算機：Pol(N${ex.pol.to} − N${ex.pol.from}, E${ex.pol.to} − E${ex.pol.from}) =${ex.pol.kind === 'az' ? '，RCL F（負數加 360°）' : ''}</div>或 ` : ''}${esc(ex.f)}<div class="s">= ${esc(ex.s)}</div><div class="r">= ${esc(typeof ref === 'number' && isFinite(ref) ? F.fmtVal(def, ref) : '（空白）')}</div>
         <div class="u ${ok ? 'ok' : 'bad'}">你填：${isFinite(stu) ? esc(F.fmtVal(def, stu)) : '（未填）'}　${ok ? '✔ 正確' : '✘'}</div>
         ${upBad.length && !ok ? `<div class="w">上游欄位「${upBad.map(x => esc(st.labels[x] || x)).join('、')}」也有誤，此格可能是連帶錯誤。</div>` : ''}
         ${ex.deps.length ? `<div class="deps">藍色框＝使用的資料</div>` : ''}`;
@@ -423,14 +426,39 @@
       <div class="guide-in"><div class="gl">
         <div class="gstep">第 ${g.i + 1} / ${g.order.length} 步　（已完成 ${doneN} 格）</div>
         <div class="gname serif">${esc(st.labels[k] || k)}</div>
-        ${ex ? `<div class="gf">${esc(ex.f)}</div><div class="gs">= ${esc(ex.s)}</div>` : ''}
+        ${ex && ex.pol ? polHTML(ex.pol) + `<details class="galt"><summary>另一種算法：${ex.pol.kind === 'az' ? 'tan⁻¹ 加象限判斷' : '√(ΔN² + ΔE²)'}</summary><div class="gf">${esc(ex.f)}</div><div class="gs">= ${esc(ex.s)}</div></details>`
+          : ex ? `<div class="gf">${esc(ex.f)}</div><div class="gs">= ${esc(ex.s)}</div>` : ''}
         ${g.shown ? `<div class="gans">= ${esc(ans)}</div>` : ''}
         <div class="gmsg ${g.msg ? g.cls : 'def'}">${g.msg || '請在黃色格子填入答案（藍色格子是會用到的資料），填好按 Enter 檢查。'}</div></div>
         <div class="gb"><button class="btn" id="gGo">前往格子</button><button class="btn" id="gPrev"${g.i === 0 ? ' disabled' : ''}>上一步</button><button class="btn" id="gShow">顯示答案</button><button class="btn primary" id="gNext">下一步</button></div></div>`;
+    if (G.CALC) G.CALC.reflow();
+    if ($('#gPolDemo')) $('#gPolDemo').onclick = () => G.CALC.play(polKeys(ex.pol));
     $('#gPrev').onclick = () => { g.i--; g.msg = ''; g.cls = ''; g.shown = false; renderGuide(); focusGuide(); };
     $('#gNext').onclick = () => guideNext();
     $('#gGo').onclick = () => focusGuide();
     $('#gShow').onclick = () => { setField(k, st.truth[k]); g.shown = true; g.msg = '已填入答案，按「下一步」繼續。'; g.cls = 'ok'; renderGuide(); };
+  }
+  /** 計算機 Pol 做法：Pol(ΔN, ΔE) = 得距離 r；RCL F 得方位角 θ（負數加 360°） */
+  function polParts(p) {
+    const ok = [p.N1, p.E1, p.N2, p.E2].every(x => typeof x === 'number' && isFinite(x));
+    if (!ok) return { ok };
+    const dN = p.N2 - p.N1, dE = p.E2 - p.E1;
+    return { ok, r: Math.hypot(dN, dE), th: Math.atan2(dE, dN) * S.R2D };
+  }
+  function polHTML(p) {
+    const q = polParts(p), n3 = x => S.fmtNum(x, 3);
+    const expr = q.ok ? `Pol( ${n3(p.N2)} − ${n3(p.N1)} , ${n3(p.E2)} − ${n3(p.E1)} ) =` : `Pol( N${p.to} − N${p.from} , E${p.to} − E${p.from} ) =`;
+    let res = '按 = 後螢幕顯示距離 r；再按 RCL F 顯示方位角 θ，θ 為負數時加 360°。';
+    if (q.ok) res = p.kind === 'dist'
+      ? `按 = 後螢幕顯示 r = ${n3(q.r)}，即為 ${p.from}${p.to} 距離（m）。`
+      : `按 = 後螢幕先顯示距離 r = ${n3(q.r)}；再按 RCL F 顯示 θ = ${q.th.toFixed(7)}°${q.th < 0 ? `，為負數，再加 360°（ALPHA F + 360 =）得 ${(q.th + 360).toFixed(7)}°` : ''}；按 SHIFT ← 化為度分秒 = ${S.fmtDMS(S.roundSec(S.norm360(q.th)))}。`;
+    return `<div class="gpol"><div class="gpol-h">計算機 Pol 做法：Pol(N${p.to} − N${p.from}, E${p.to} − E${p.from})</div><div class="gf">${esc(expr)}</div><div class="gs">${esc(res)}</div>${q.ok ? '<button class="btn" id="gPolDemo">在計算機上示範</button>' : ''}</div>`;
+  }
+  function polKeys(p) {
+    const q = polParts(p), nk = G.CALC.numKeys;
+    let k = ['pol', ...nk(p.N2), 'sub', ...nk(p.N1), 'comma', ...nk(p.E2), 'sub', ...nk(p.E1), 'rp', 'eq'];
+    if (p.kind === 'az') k = k.concat(['rcl', 'tan'], q.th < 0 ? ['alpha', 'tan', 'add', '3', '6', '0', 'eq'] : [], ['shift', 'dms']);
+    return k;
   }
   function guideNext() {
     const g = st.guide;

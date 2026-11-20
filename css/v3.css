@@ -269,3 +269,75 @@ details.steps summary { padding: 8px 10px; cursor: pointer; font-weight: 700; }
   .dt-face { right: 0; padding: 4px 6px; font-size: 12px; }
   .pano-lcd .dt-lcd { font-size: 14px; }
 }
+
+/* ---------- 3.2：螢幕計算機（按鍵配置仿 fx-350MS） ---------- */
+.calc-btn { display: inline-flex; align-items: center; gap: 4px; }
+.calc-win { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 300px; background: #2b2f36; border-radius: 16px 16px 22px 22px; box-shadow: 0 10px 30px rgba(0,0,0,.45); user-select: none; touch-action: none; font-family: Arial, 'Noto Sans TC', sans-serif; }
+.calc-win.hidden { display: none; }
+.calc-h { display: flex; align-items: center; gap: 6px; padding: 7px 10px 4px; color: #ddd; cursor: move; }
+.calc-h b { font-size: 13px; }
+.calc-model { font-size: 10.5px; color: #9aa; flex: 1; }
+.calc-x { background: none; border: 0; color: #ccc; font-size: 16px; cursor: pointer; padding: 0 4px; }
+.calc-body { padding: 4px 12px 14px; }
+.calc-lcd { background: #c5ccb4; border: 3px solid #555; border-radius: 6px; padding: 3px 7px 4px; color: #111; box-shadow: inset 0 0 6px rgba(0,0,0,.3); }
+.cl-ind { font-size: 10px; height: 13px; display: flex; gap: 6px; justify-content: flex-start; }
+.cl-ind b { color: #222; } .cl-ind b.a { color: #222; } .cl-d { margin-left: auto; }
+.cl-in { font: 15px ui-monospace, Consolas, monospace; height: 20px; white-space: nowrap; overflow: hidden; }
+.cl-in small { font-size: 10px; }
+.cl-cur { display: inline-block; width: 2px; height: 15px; background: #111; vertical-align: -2px; animation: dtblink 1s steps(1) infinite; }
+.cl-out { font: 700 24px ui-monospace, Consolas, monospace; text-align: right; height: 30px; white-space: nowrap; overflow: hidden; }
+.cl-out sup { font-size: 13px; }
+.cl-err { font-size: 18px; }
+.calc-hint { color: #fbbf24; font-size: 11px; height: 14px; text-align: center; margin: 2px 0; }
+.calc-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
+.calc-pad { position: relative; width: 92px; height: 54px; background: #1c1f24; border-radius: 26px; }
+.calc-pad .cp { position: absolute; background: #3a3f47; color: #ddd; border: 0; border-radius: 6px; font-size: 11px; width: 28px; height: 18px; cursor: pointer; padding: 0; }
+.cp.u { left: 32px; top: 2px; } .cp.d { left: 32px; bottom: 2px; } .cp.l { left: 3px; top: 18px; } .cp.r { right: 3px; top: 18px; }
+.cp-c { position: absolute; left: 0; right: 0; top: 21px; text-align: center; font-size: 7.5px; color: #888; }
+.calc-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px 5px; margin-bottom: 2px; }
+.calc-fn .calc-row.r0 { grid-template-columns: repeat(4, 1fr); padding: 0 22px; }
+.calc-num { margin-top: 6px; }
+.calc-num .calc-row { grid-template-columns: repeat(5, 1fr); gap: 3px 7px; }
+.ck-w { display: flex; flex-direction: column; align-items: stretch; }
+.ck-top { display: flex; justify-content: space-between; height: 12px; font-size: 8.5px; line-height: 12px; padding: 0 1px; white-space: nowrap; }
+.ck-s { color: #f0c419; } .ck-a { color: #ff6b6b; }
+.ck { border: 0; border-radius: 6px; cursor: pointer; font-weight: 700; padding: 0; transition: transform .05s; }
+.ck:active, .ck.ck-on { transform: translateY(1px); filter: brightness(1.25); }
+.ck.ck-demo { outline: 3px solid #38bdf8; outline-offset: 1px; }
+.ck-f { background: #4a4f58; color: #eee; height: 22px; font-size: 11px; }
+.ck-shift { background: #4a4f58; color: #f0c419; height: 22px; font-size: 10px; width: 44px; }
+.ck-alpha { background: #4a4f58; color: #ff6b6b; height: 22px; font-size: 10px; width: 44px; }
+.ck-n { background: #e9e9e6; color: #111; height: 30px; font-size: 15px; }
+.ck-r { background: #e07a3a; color: #fff; height: 30px; font-size: 12px; }
+.ck sup, .ck sub { font-size: 8px; }
+.calc-top .ck-w .ck { width: 40px; }
+@media (max-width: 640px) {
+  .calc-win { width: auto; border-radius: 16px 16px 0 0; }
+  .calc-body { max-width: 380px; margin: 0 auto; }
+}
+.guide .gpol { border-left: 3px solid #2563eb; padding: 2px 0 4px 8px; margin-top: 4px; }
+.guide .gpol-h { font-size: 13px; font-weight: 700; color: #1d4ed8; }
+.guide .gpol .btn { margin-top: 4px; padding: 3px 10px; font-size: 13px; }
+.guide .galt { margin-top: 4px; font-size: 13px; }
+.guide .galt summary { cursor: pointer; color: #555; }
+
+/* ---------- 3.2：尺墊與觀測路線面板 ---------- */
+.phase-tag { background: #1d4ed8; color: #fff; padding: 1px 8px; border-radius: 10px; font-size: 12.5px; }
+.route { position: absolute; right: 12px; top: 10px; width: min(330px, 70vw); max-height: calc(100% - 90px); overflow-y: auto; background: rgba(255,255,255,.95); border: 1px solid #333; border-radius: 6px; font-size: 12.5px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.rt-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid #ccc; position: sticky; top: 0; background: #fff; }
+.rt-h .btn, .rt-pad .btn, .rt-ph .btn { padding: 2px 8px; font-size: 12px; }
+.rt-body { padding: 4px 8px 6px; }
+.rt-row { padding: 3px 4px; border-radius: 4px; line-height: 1.9; }
+.rt-row b { display: inline-block; min-width: 52px; }
+.rt-row.cur { background: #dbeafe; }
+.rt-i { display: inline-block; border: 1px solid #bbb; border-radius: 3px; padding: 0 4px; margin: 0 2px; line-height: 1.5; background: #fff; }
+.rt-i.ok { border-color: #16a34a; color: #15803d; background: #f0fdf4; }
+.rt-i.nopad { border-style: dashed; border-color: #f97316; }
+.rt-i.pad { box-shadow: inset 0 -3px 0 #333; }
+.rt-sub { margin-top: 6px; font-weight: 700; border-top: 1px dashed #ccc; padding-top: 4px; }
+.rt-pad { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.rt-pad span { flex: 1; }
+.rt-pad em { font-style: normal; color: #c2410c; font-size: 12px; } .rt-pad em.on { color: #15803d; }
+.rt-ph { margin-top: 6px; text-align: right; }
+.rt-note { color: #666; font-size: 11.5px; margin-top: 4px; }
+@media (max-width: 760px) { .route { top: auto; bottom: 56px; right: 8px; max-height: 45%; } }
