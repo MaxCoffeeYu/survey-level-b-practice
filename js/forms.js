@@ -133,7 +133,8 @@
     const c = p.cell;
     let span = 0; for (let j = 0; j < p.cs; j++) span += w(p.c + j);
     const rs = p.rs > 1 ? ` rowspan="${p.rs}"` : '';
-    const isDmsCol = p.cs === 1 && dmsCol[p.c];
+    // 角度欄內的非角度輸入格（如第 3 題「水平距 BC」）不拆度分秒，改為跨三格的單一輸入
+    const isDmsCol = p.cs === 1 && dmsCol[p.c] && (!c.k || c.t === 'dms');
     if (!c.k) {
       if (c.ref) return `<td class="l" data-ref="${c.ref}"${rs}${span > 1 ? ` colspan="${span}"` : ''}>${opt.blank ? '' : '—'}</td>`;
       if (isDmsCol) {
