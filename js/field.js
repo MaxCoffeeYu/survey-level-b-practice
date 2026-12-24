@@ -12,6 +12,7 @@
   const A = () => G.APP3;
   const TH = () => G.FIELD_THEO;  // 經緯儀類（試題一～四）擴充模組
   const SK = () => G.FIELD_STAKE; // 單曲線放樣（試題五）擴充模組
+  const XM = () => (A().st.mode === 'exam' ? G.EXAM : null);  // 檢定模式
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const SUPPORT = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -245,9 +246,9 @@
       <div class="fld">
         <div class="fld-bar">
           <a class="btn" href="#/t${t.id}">← 選擇模式</a>
-          <div class="fld-title serif">${esc(app.taskName(t))}<small>${f.scene.kind === 'stake' ? '實地測設（40 分鐘）' : '第一人稱外業（外業階段）'}</small></div>
-          <span class="timer" id="timer"></span><button class="btn" id="btnTimer"></button>
-          <button class="btn warn" id="btnEnd">${f.scene.kind === 'stake' ? '完成實地測設' : '結束外業'}</button>
+          <div class="fld-title serif">${esc(app.taskName(t))}<small>${XM() ? '檢定模式：' : ''}${f.scene.kind === 'stake' ? '實地測設（40 分鐘）' : XM() ? '實地測量' : '第一人稱外業（外業階段）'}</small></div>
+          <span class="timer" id="timer"></span>${XM() ? '<button class="btn" id="btnCalc">計算機</button>' : '<button class="btn" id="btnTimer"></button>'}
+          <button class="btn warn" id="btnEnd">${f.scene.kind === 'stake' ? '完成實地測設' : XM() ? '報告完成測量' : '結束外業'}</button>
         </div>
         <div class="fld-stage" id="stage">
           <svg id="pano" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet"></svg>
@@ -259,15 +260,16 @@
           <button class="btn fld-move" id="btnMove">移站／選擇測站</button>
           ${f.scene.kind === 'theo' ? `<div class="stk-tools"><button class="btn" id="btnScope">望遠鏡</button>${f.scene.tapes.length ? '<button class="btn" id="btnTape">捲尺量測</button>' : ''}</div>` : ''}
           ${f.scene.kind === 'stake' ? SK().buttons() : ''}
-          <button class="fld-book" id="btnBook" title="記錄本"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 17a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 10h6"/></svg><span>${f.scene.kind === 'stake' ? '放樣資料' : '記錄本'}</span></button>
+          <button class="fld-book" id="btnBook" title="記錄本"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 17a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 10h6"/></svg><span>${f.scene.kind === 'stake' ? '放樣資料' : XM() ? '試題／答案紙' : '記錄本'}</span></button>
           <div class="fld-turn"><button class="btn" id="btnL">◀ 左轉</button>${isTheo(f) ? '<button class="btn" id="btnL1">◀ 1°</button>' : ''}<span id="hdg"></span>${isTheo(f) ? '<button class="btn" id="btnR1">1° ▶</button>' : ''}<button class="btn" id="btnR">右轉 ▶</button></div>
           ${isTheo(f) ? '<div class="pano-lcd" id="panoLcd"></div>' : ''}
           ${routeOf() ? '<div class="route" id="route"></div>' : ''}
-          <div class="fld-hint" id="fldHint">${esc(f.scene.hint)}　<b>拖曳畫面可轉向，點選樁位可照準讀尺。</b></div>
+          <div class="fld-hint" id="fldHint">${XM() ? '' : esc(f.scene.hint) + '　'}<b>拖曳畫面可轉向，點選樁位可照準讀尺。</b></div>
         </div>
       </div>
       <div id="ovl"></div>`;
-    $('#btnTimer').onclick = () => (st.timer.running ? app.stopTimer() : app.startTimer());
+    if (XM()) $('#btnCalc').onclick = () => G.CALC.toggle();
+    else $('#btnTimer').onclick = () => (st.timer.running ? app.stopTimer() : app.startTimer());
     app.renderTimer();
     $('#btnEnd').onclick = f.scene.kind === 'stake' ? () => SK().finish(false) : endField;
     $('#btnMove').onclick = () => openMap(false);
@@ -429,7 +431,7 @@
       <div class="ovl-h"><b>場地圖：選擇測站架設儀器</b>${first ? '' : '<button class="btn" data-close>關閉</button>'}</div>
       <div class="map-svg">${planSVG(760, 440, true)}</div>
       <p class="note">藍色圓圈為可架設儀器的位置（深藍＝目前測站，淺藍＝已使用過）。方塊為轉點位置（黑＝已放尺墊，淡黃＝尚未放置）。每次移站都需要重新整置儀器，儀器高會改變。</p>
-      <p class="note"><b>作業提示：</b>${esc(f.scene.hint)}</p></div></div>`;
+      ${XM() ? '' : `<p class="note"><b>作業提示：</b>${esc(f.scene.hint)}</p>`}</div></div>`;
     $$('#ovl [data-close]').forEach(b => b.onclick = closeOverlays);
     $$('#ovl .stn').forEach(el => el.onclick = () => setupAt(el.dataset.st));
   }
@@ -514,7 +516,7 @@
   function pickPad(id) {
     const f = fs(), p = f.scene.pts[id], rt = routeOf() || [];
     const need = rt.filter(r => (r[2] === id || r[4] === id) && !wasRead(r[0], id));
-    if (need.length && !confirm(`${ptLabel(p)} 尚未完成觀測（${need.map(r => `${r[1]}的${r[2] === id ? '後視' : '前視'}`).join('、')}）。\n收起後再放置，尺墊高度會改變，已讀的數據就要重測。確定收起？`)) return;
+    if (XM() ? !confirm('收起後再放置，尺墊高度會改變。確定收起？') : need.length && !confirm(`${ptLabel(p)} 尚未完成觀測（${need.map(r => `${r[1]}的${r[2] === id ? '後視' : '前視'}`).join('、')}）。\n收起後再放置，尺墊高度會改變，已讀的數據就要重測。確定收起？`)) return;
     f.pads[id].on = false;
     const rd = f.reads && f.reads[phaseKey()];
     if (rd) for (const st in rd) rd[st] = rd[st].filter(x => x !== id);
@@ -552,6 +554,12 @@
       後 ${it(st, bs, '後視')}${is.length ? ` 間 ${is.map(x => it(st, x, '間視')).join('')}` : ''}${fsp ? ` 前 ${it(st, fsp, '前視')}` : ''}</div>`).join('');
     const tps = Object.keys(sc.pts).filter(id => sc.pts[id].kind === 'tp' && rt.some(r => r[2] === id || r[4] === id));
     const pads = tps.map(id => `<div class="rt-pad"><span>${lab(id)}</span>${padOn(id) ? `<em class="on">已放置</em><button class="btn" data-pick="${id}">收起</button>` : `<em>未放置</em><button class="btn" data-put="${id}">放置</button>`}</div>`).join('');
+    if (XM()) {
+      box.innerHTML = `<div class="rt-h"><b>尺墊</b></div><div class="rt-body">${pads}</div>`;
+      $$('#route [data-put]').forEach(b => b.onclick = () => placePad(b.dataset.put));
+      $$('#route [data-pick]').forEach(b => b.onclick = () => pickPad(b.dataset.pick));
+      return;
+    }
     box.innerHTML = `<div class="rt-h"><b>觀測路線${sc.phases ? `（${f.phase === 'b' ? '返測' : '往測'}）` : ''}</b><button class="btn" id="rtTog">${routeOpen ? '收合' : '展開'}</button></div>
       ${routeOpen ? `<div class="rt-body">${rows}<div class="rt-sub">尺墊</div>${pads}
         ${sc.phases ? `<div class="rt-ph">${f.phase === 'b' ? '<button class="btn" data-ph="f">回到往測</button>' : '<button class="btn primary" data-ph="b">改做返測</button>'}</div>` : ''}
@@ -671,6 +679,7 @@
 
   /* ---------------- 記錄本（原格式觀測記錄表） ---------------- */
   function openBook(fromScope) {
+    if (XM()) return XM().openBook(fromScope);
     const app = A(), st = app.st, t = st.task;
     const ro = def => def.role !== 'obs' || def.free;
     const html = t.layout.filter(s => s.role === 'obs' && !s.rows.every(r => r.every(c => !c.k || c.free))).map(s => {
@@ -697,6 +706,7 @@
   function closeOverlays() { const o = $('#ovl'); if (o) o.innerHTML = ''; const b = $('#bookDrawer'); if (b) b.remove(); }
 
   function endField() {
+    if (XM()) return XM().endField();
     const app = A(), st = app.st;
     const obsKeys = Object.keys(st.defs).filter(k => st.defs[k].role === 'obs' && !st.defs[k].free);
     const filled = obsKeys.filter(k => String(st.vals[k] ?? '').trim()).length;

@@ -99,6 +99,7 @@
     s.vals.errA = isFinite(err('A')) ? S.fmtNum(err('A'), 1) : '';
     s.vals.errP = isFinite(err('P')) ? S.fmtNum(err('P'), 1) : '';
     f.phase = 'done'; f.ended = true;
+    if (s.mode === 'exam') return G.EXAM.finish(auto);
     app.renderWork();
     app.submit(!!auto);
   }
@@ -118,6 +119,7 @@
     $('#kCard').onclick = card;
   }
   function card() {
+    if (st().mode === 'exam') return G.EXAM.card();
     const s = st();
     const row = (l, k) => `<tr><td class="l">${l}</td><td>${esc(s.vals[k] || '（未填）')}</td></tr>`;
     $('#ovl').innerHTML = `<div class="ovl"><div class="ovl-box">

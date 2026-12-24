@@ -11,7 +11,8 @@
   const MODES = {
     field: { name: '術科外業＋內業練習', desc: '第一人稱操作儀器觀測、記錄，結束外業後完成內業計算。' },
     calc: { name: '純內業練習', desc: '系統隨機生成外業觀測數據並填入記錄表，你只需完成內業計算，依官方時間計時、交卷評分。' },
-    guide: { name: '教學引導模式', desc: '使用官方範例數據，依計算順序一格一格引導，說明每一格的公式與代入數值。' }
+    guide: { name: '教學引導模式', desc: '使用官方範例數據，依計算順序一格一格引導，說明每一格的公式與代入數值。' },
+    exam: { name: '檢定模式', desc: '須輸入密碼。答案紙與公告表格完全相同，流程比照術科測試，沒有作業提示，計時不能暫停。' }
   };
 
   const st = { task: null, mode: null, defs: {}, labels: {}, vals: {}, sc: null, truth: null, submitted: false, guide: null, timer: null, sol: null };
@@ -32,7 +33,7 @@
     return V;
   }
   function values() { const o = {}; for (const k in st.defs) o[k] = F.parseVal(st.defs[k], st.vals[k]).v; return o; }
-  function solveNow() { try { return st.task.solve(makeV(values())).ans; } catch (e) { return null; } }
+  function solveNow() { try { return st.task.solve(makeV(values())).ans; } catch (e) { return st.mode === 'exam' ? G.EXAM.partial(values()) : null; } }
   function isRight(def, stu, ref) {
     if (!(typeof ref === 'number' && isFinite(ref))) return !isFinite(stu);
     if (!isFinite(stu)) return false;
@@ -50,10 +51,12 @@
   /* ---------------- 路由 ---------------- */
   function route() {
     stopTimer(); hideTip();
+    const oldBook = $('#bookDrawer'); if (oldBook) oldBook.remove();  // 開著記錄本就換頁時一併收起
     const m = location.hash.match(/^#\/t(\d+)(?:\/(\w+))?/);
     const t = m && G.TASKS.find(x => x.id === +m[1]);
     if (!t) return viewHome();
     if (!m[2] || !MODES[m[2]]) return viewMode(t);
+    if (m[2] === 'exam') return G.EXAM.supports(t) ? G.EXAM.enter(t) : viewMode(t);
     if (m[2] === 'field') return (G.FIELD && G.FIELD.supports(t)) ? G.FIELD.enter(t) : viewMode(t, true);
     return viewWork(t, m[2]);
   }
@@ -91,6 +94,7 @@
           <a class="card${G.FIELD && G.FIELD.supports(t) ? '' : ' disabled'}" href="#/t${t.id}/field"><div class="no">模式 1</div><div class="tt">${MODES.field.name}${G.FIELD && G.FIELD.supports(t) ? '' : '<span class="badge">開發中</span>'}</div><p>${MODES.field.desc}</p></a>
           <a class="card" href="#/t${t.id}/calc"><div class="no">模式 2</div><div class="tt">${MODES.calc.name}</div><p>${MODES.calc.desc}</p></a>
           <a class="card" href="#/t${t.id}/guide"><div class="no">模式 3</div><div class="tt">${MODES.guide.name}</div><p>${MODES.guide.desc}</p></a>
+          ${G.EXAM.supports(t) ? `<a class="card" href="#/t${t.id}/exam"><div class="no">模式 4（測試版）</div><div class="tt">${MODES.exam.name}</div><p>${MODES.exam.desc}</p></a>` : ''}
         </div>
         ${siteFoot()}
       </div>`;
@@ -122,7 +126,7 @@
   const draftKey = () => `draft_${st.task.id}_${st.mode}`;
   function saveDraft() {
     clearTimeout(saveDraft.t);
-    saveDraft.t = setTimeout(() => store.set(draftKey(), { field: st.field || null, sc: st.sc, vals: st.vals, calcText: st.calcText, submitted: st.submitted, remain: st.timer ? st.timer.remain : null, gi: st.guide ? st.guide.i : 0 }), 300);
+    saveDraft.t = setTimeout(() => store.set(draftKey(), { exam: st.mode === 'exam' ? st.exam : undefined, field: st.field || null, sc: st.sc, vals: st.vals, calcText: st.calcText, submitted: st.submitted, remain: st.timer ? st.timer.remain : null, gi: st.guide ? st.guide.i : 0 }), 300);
   }
 
   function viewWork(t, mode) {
@@ -142,6 +146,7 @@
   }
 
   function renderWork() {
+    if (st.mode === 'exam') return G.EXAM.renderWork();
     const t = st.task, mode = st.mode;
     const ro = def => st.submitted || ((def.role === 'known' || def.role === 'obs') && !def.free);
     const sec = role => t.layout.filter(s => s.role === role && !fieldOnly(s));
@@ -180,15 +185,19 @@
     if (st.submitted) showResult(false);
   }
 
+  /** 交卷後：滑過或點選欄位顯示計算說明 */
+  function bindTips(papers) {
+    papers.addEventListener('mouseover', e => { const el = e.target.closest('[data-k]'); if (el && st.submitted) showTip(el); });
+    papers.addEventListener('mouseout', e => { const el = e.target.closest('[data-k]'); if (el && !el.contains(e.relatedTarget) && document.activeElement !== el) hideTip(); });
+    papers.addEventListener('focusin', e => { const el = e.target.closest('[data-k]'); if (!el) return; if (st.submitted) showTip(el); else if (st.mode === 'guide') guideJump(el.dataset.k); });
+  }
   function bindWork() {
     const papers = $('#papers');
     papers.addEventListener('input', onInput);
     papers.addEventListener('change', onInput);
     papers.addEventListener('focusout', onBlur);
     papers.addEventListener('keydown', onKey);
-    papers.addEventListener('mouseover', e => { const el = e.target.closest('[data-k]'); if (el && st.submitted) showTip(el); });
-    papers.addEventListener('mouseout', e => { const el = e.target.closest('[data-k]'); if (el && !el.contains(e.relatedTarget) && document.activeElement !== el) hideTip(); });
-    papers.addEventListener('focusin', e => { const el = e.target.closest('[data-k]'); if (!el) return; if (st.submitted) showTip(el); else if (st.mode === 'guide') guideJump(el.dataset.k); });
+    bindTips(papers);
     $('#btnCalc').onclick = () => G.CALC.toggle();
     const ct = $('#calcText'); if (ct) ct.addEventListener('input', () => { st.calcText = ct.value; saveDraft(); });
     $('#btnSubmit').onclick = () => {
@@ -285,9 +294,10 @@
     const ctx = { V, sol, truth: st.truth, self: { instrument: true }, raw: k => st.vals[k] ?? '', mode: 'auto' };
     let res; try { res = t.grade(ctx); } catch (e) { console.error(e); res = { items: [], hints: [] }; }
     // 外業操作項目在內業模式不評
-    if (st.mode === 'field') {
+    if (st.mode === 'field' || st.mode === 'exam') {
       res.items.forEach(i => { if (i.cat === 'field') i.detail = '每次設站均完成儀器整置（定平）步驟'; });
       if (G.FIELD) G.FIELD.adjustGrade(t, res.items);
+      if (st.mode === 'exam') G.EXAM.adjust(t, res.items, V);
     } else res.items.forEach(i => { if (i.cat === 'field') { i.na = true; i.got = 0; i.detail = '外業操作項目，內業練習不評分'; } });
     let fatal = null;
     if (t.ruleZeroIfMismatch && sol) {
@@ -307,11 +317,13 @@
       const ref = g.sol[k], stu = g.obj[k];
       const refOk = typeof ref === 'number' && isFinite(ref);
       if (!refOk && !isFinite(stu)) continue;
+      if (g.sol.__unk && g.sol.__unk[k] && isFinite(stu)) continue;  // 觀測不完整，無法判定
       const cls = !isFinite(stu) ? 'miss' : isRight(d, stu, ref) ? 'ok' : 'bad';
       $$(`#papers [data-k="${k}"]`).forEach(x => x.classList.add(cls));
     }
     const pct = g.max ? Math.round(g.total / g.max * 100) : 0;
     const pass = pct >= 60;
+    if (scroll && st.mode === 'exam') G.EXAM.onResult(g, pct, auto);
     const t = st.task;
     const rows = t.rubric.filter(r => r[2] > 0 || g.items.some(i => i.no === r[0] && i.got < 0)).map(r => {
       const it = g.items.find(i => i.no === r[0]) || { na: true, got: 0, detail: '' };
@@ -507,5 +519,5 @@
   window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 
   document.addEventListener('DOMContentLoaded', route);
-  G.APP3 = { st, values, makeV, submit, solveNow, renderWork, buildDefs, onInput, onBlur, onKey, startTimer, stopTimer, renderTimer, saveDraft, store, toast, taskName, MODES, draftKey, refreshRefs };
+  G.APP3 = { bindTips, showResult, st, values, makeV, submit, solveNow, renderWork, buildDefs, onInput, onBlur, onKey, startTimer, stopTimer, renderTimer, saveDraft, store, toast, taskName, MODES, draftKey, refreshRefs };
 })(window);
