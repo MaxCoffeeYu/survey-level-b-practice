@@ -306,6 +306,7 @@
     s.sc = { known: s.field.scene.known, obs: {}, source: 'field' };
     s.field.truth = G.FIELD.truthOf(s.task, s.field.scene); s.truth = s.field.truth;
     s.timer = { limit: ex().limit, remain: ex().limit, running: true, h: null };
+    s.task.layout.forEach(sec => Object.assign(s.labels, F.renderSection(sec, { vals: { st: s.sc.known.st } }).labels));
     sync();
   }
   function resume() {

@@ -22,6 +22,8 @@
   const K = 0.4;                 // 望遠鏡畫面：每角秒 0.4 px
   const ARM_MS = 3000;           // 0 SET 第二次按鍵的有效時間
   const fs = () => A().st.field;
+  /** 試題四使用全測站 OS-105（os105.js），其餘試題為 DT-200 */
+  const M = () => { const f = fs(); return f && f.scene && f.scene.inst === 'OS105' ? G.OS105 : null; };
   let arm = 0, armT = null;      // 0 SET 第一次按下的時間
   let ui = null;                 // 目前望遠鏡畫面的設定（各題提供）
   let bootUntil = 0;             // 開機時全段顯示的結束時間
@@ -55,6 +57,7 @@
     p.Z = Math.max(5, Math.min(175, p.Z + dZ / 3600));
     if (c.hold) setHR(c.heldHR);
     f.az = p.az;
+    if (M()) M().moved();
   }
   /** 以照準器粗略對準目標（留下數分的偏差，須以微動鈕精確照準） */
   function aimRough(az, Z) {
@@ -69,6 +72,7 @@
     return Math.abs(pc) >= 1000 ? '－－－－' : (pc >= 0 ? '+' : '') + pc.toFixed(2);
   }
   function lcdHTML() {
+    if (M()) return M().lcdHTML();
     const f = fs(), c = f && f.cur;
     if (!c || !c.power) return `<div class="dt-lcd off"><div class="dt-row"><i></i><span></span></div><div class="dt-row"><i></i><span></span></div></div>`;
     if (Date.now() < bootUntil) return `<div class="dt-lcd"><div class="dt-row"><i>VHt</i><span>-8.8.8°8.8'8.8"</span><em>%</em></div><div class="dt-row"><i>HRL</i><span>-8.8.8°8.8'8.8"</span><em>G</em></div></div>`;
@@ -127,6 +131,7 @@
     const f = fs(), c = f.cur, p = ensurePoint(f);
     c.face = c.face === 'L' ? 'R' : 'L';
     p.az = S.norm360(p.az + 180); f.az = p.az;
+    if (M()) M().moved();
     if (c.hold) setHR(c.heldHR);
     A().saveDraft();
     A().toast(c.face === 'R' ? '已縱轉為倒鏡：望遠鏡現在朝向反方向，請水平旋轉約 180° 重新照準' : '已縱轉為正鏡：請水平旋轉約 180° 重新照準');
@@ -139,8 +144,8 @@
     return `<div class="dt">
       <div class="dt-knob dt-h"><span class="kn"></span><b>水平制動／微動</b>
         <div class="mv"><button class="btn" data-mv="-20,0" title="左轉 20″">◀◀</button><button class="btn" data-mv="-1,0" title="左轉 1″">◀</button><button class="btn" data-mv="1,0" title="右轉 1″">▶</button><button class="btn" data-mv="20,0" title="右轉 20″">▶▶</button></div></div>
-      <div class="dt-panel"><div class="dt-lcd-slot">${lcdHTML()}</div>
-        <div class="dt-keys">${kb('RL', 'R/L')}${kb('V', 'V/%')}${kb('HOLD', 'HOLD')}${kb('0SET', '0 SET')}${kb('FUNC', 'FUNC')}${kb('POWER', '<svg class="pw-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round"><path d="M7.5 6.5a7.5 7.5 0 1 0 9 0"/><path d="M12 3v8"/></svg>', 'pw')}</div></div>
+      ${M() ? M().panelHTML() : `<div class="dt-panel"><div class="dt-lcd-slot">${lcdHTML()}</div>
+        <div class="dt-keys">${kb('RL', 'R/L')}${kb('V', 'V/%')}${kb('HOLD', 'HOLD')}${kb('0SET', '0 SET')}${kb('FUNC', 'FUNC')}${kb('POWER', '<svg class="pw-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round"><path d="M7.5 6.5a7.5 7.5 0 1 0 9 0"/><path d="M12 3v8"/></svg>', 'pw')}</div></div>`}
       <div class="dt-knob dt-v"><span class="kn"></span><b>垂直制動／微動</b>
         <div class="mv"><button class="btn" data-mv="0,-20" title="上仰 20″">▲▲</button><button class="btn" data-mv="0,-1" title="上仰 1″">▲</button><button class="btn" data-mv="0,1" title="下俯 1″">▼</button><button class="btn" data-mv="0,20" title="下俯 20″">▼▼</button></div></div>
     </div>`;
@@ -173,12 +178,13 @@
     c.addEventListener('pointerup', () => { if (down) A().saveDraft(); down = null; });
     $$('#ovl [data-mv]').forEach(b => b.onclick = () => { const [dx, dy] = b.dataset.mv.split(',').map(Number); turn(dx, dy); draw(); A().saveDraft(); });
     $$('#ovl [data-dtk]').forEach(b => b.onclick = () => key(b.dataset.dtk));
+    if (M()) M().bind($('#ovl .os-panel'));
     $('#dtFace').onclick = transit;
     $('#dtBack').onclick = closeScope;
     if (ui.bindExtra) ui.bindExtra();
     if (ui.bindButtons) ui.bindButtons();
   }
-  function closeScope() { ui = null; FI().closeOverlays(); FI().drawPano(); FI().drawMini(); }
+  function closeScope() { ui = null; if (M()) M().stop(); FI().closeOverlays(); FI().drawPano(); FI().drawMini(); }
   function draw() {
     if (!ui || !$('#scopeC')) return;
     const P0 = ensurePoint();
@@ -219,7 +225,7 @@
     if (Math.abs(d) > 0.01) turn(d, 0);
     const box = $('#panoLcd');
     if (box) box.innerHTML = `<div class="dt-lcd-slot">${lcdHTML()}</div>
-      <div class="pano-lcd-note">${f.cur.power ? '畫面中央縱線＝望遠鏡指向（全景轉動較粗，精確對準請開望遠鏡用微動鈕）' : '儀器未開機：開啟望遠鏡後按面板 POWER 鍵'}</div>`;
+      <div class="pano-lcd-note">${f.cur.power ? '畫面中央縱線＝望遠鏡指向（全景轉動較粗，精確對準請開望遠鏡用微動鈕）' : M() ? '儀器未開機：開啟望遠鏡後按面板右上角綠色電源鍵' : '儀器未開機：開啟望遠鏡後按面板 POWER 鍵'}</div>`;
   }
 
   G.DT = { initCur, ensurePoint, rawHR, curHR, curV, shownH, setHR, turn, aimRough, key, transit, lcdHTML, refreshLCD, openScope, closeScope, draw, panoSync, K };

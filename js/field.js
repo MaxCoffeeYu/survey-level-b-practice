@@ -187,6 +187,7 @@
       const scene = SCENES[t.id]();
       st.field = { scene, cur: null, az: 0, phase: 'f', visited: [], setups: 0, aimed: null, ended: false };
       st.vals = {}; st.calcText = ''; st.submitted = false;
+      for (const k in scene.given || {}) st.vals[k] = F.fmtVal(st.defs[k], scene.given[k]);   // 直接提供的數據（試題四稜鏡高）
       st.sc = { known: {}, obs: {}, source: 'field' };
       st.timer = { limit: t.time * 60, remain: t.time * 60, running: false, h: null };
     }
@@ -225,6 +226,11 @@
       const it = items.find(i => i.no === 6);
       if (it) { it.got = ok ? 0 : -10; it.na = false; it.detail = ok ? '已分別於 p、q 兩站觀測' : '未依規定分別於 p、q 兩站觀測，扣 10 分'; it.status = ok ? 'ok' : 'bad'; }
     }
+    // 試題四：列出儀器高的量測誤差（不影響配分；B、C 高程差不受儀器高影響，土方量會）
+    if (t.id === 4 && f.scene.inst) {
+      const it = items.find(i => i.no === 9), v = A().values().iS;
+      if (it && isFinite(v)) { const e = Math.round((v - f.scene.instH) * 1000); it.detail += `；儀器高記錄 ${S.fmtNum(v, 3)} m，與儀器高標誌處相差 ${e} mm${Math.abs(e) > 5 ? '（量測位置或讀數有誤，會影響高程與土方量）' : ''}`; }
+    }
   }
 
   /* ---------------- 讀數計算 ---------------- */
@@ -258,7 +264,7 @@
           </div>
           <div class="fld-map" id="miniMap" title="點選開啟場地圖並移站"></div>
           <button class="btn fld-move" id="btnMove">移站／選擇測站</button>
-          ${f.scene.kind === 'theo' ? `<div class="stk-tools"><button class="btn" id="btnScope">望遠鏡</button>${f.scene.tapes.length ? '<button class="btn" id="btnTape">捲尺量測</button>' : ''}</div>` : ''}
+          ${f.scene.kind === 'theo' ? `<div class="stk-tools"><button class="btn" id="btnScope">望遠鏡</button>${f.scene.inst || f.scene.tapes.length ? `<button class="btn" id="btnTape">${f.scene.inst ? '捲尺量儀器高' : '捲尺量測'}</button>` : ''}${f.scene.given ? `<div class="fld-given"><b>稜鏡高（已提供）</b>${['A', 'B', 'C'].map(p => `<span>${p}　${S.fmtNum(f.scene.given['t' + p], 3)} m</span>`).join('')}</div>` : ''}</div>` : ''}
           ${f.scene.kind === 'stake' ? SK().buttons() : ''}
           <button class="fld-book" id="btnBook" title="記錄本"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 17a2 2 0 0 1 2-2h12"/><path d="M9 7h6M9 10h6"/></svg><span>${f.scene.kind === 'stake' ? '放樣資料' : XM() ? '試題／答案紙' : '記錄本'}</span></button>
           <div class="fld-turn"><button class="btn" id="btnL">◀ 左轉</button>${isTheo(f) ? '<button class="btn" id="btnL1">◀ 1°</button>' : ''}<span id="hdg"></span>${isTheo(f) ? '<button class="btn" id="btnR1">1° ▶</button>' : ''}<button class="btn" id="btnR">右轉 ▶</button></div>
@@ -438,7 +444,7 @@
   function setupAt(id) {
     const f = fs(), s = f.scene.stations[id];
     $('#ovl').innerHTML = `<div class="ovl"><div class="ovl-box">
-      ${f.scene.kind !== undefined && f.scene.kind !== 'level' && f.scene.kind ? `<div class="ovl-h"><b>於「${esc(s.label)}」整置經緯儀</b></div>
+      ${f.scene.kind !== undefined && f.scene.kind !== 'level' && f.scene.kind ? `<div class="ovl-h"><b>於「${esc(s.label)}」整置${f.scene.inst ? '全測站 OS-105' : '經緯儀'}</b></div>
       <label class="chk"><input type="checkbox"> 架設三腳架，架頭大致水平，以光學垂準器（定心器）對準樁位鋼釘</label>
       <label class="chk"><input type="checkbox"> 定平：調整整平螺旋，使長水準管氣泡在任何方向皆居中</label>
       <label class="chk"><input type="checkbox"> 再次檢查定心（必要時平移基座）</label>
@@ -681,9 +687,11 @@
   function openBook(fromScope) {
     if (XM()) return XM().openBook(fromScope);
     const app = A(), st = app.st, t = st.task;
-    const ro = def => def.role !== 'obs' || def.free;
+    const given = fs().scene.given || {};
+    const ro = def => def.role !== 'obs' || def.free || def.k in given;
+    const vals = Object.assign({ st: fs().scene.known.st }, st.vals);
     const html = t.layout.filter(s => s.role === 'obs' && !s.rows.every(r => r.every(c => !c.k || c.free))).map(s => {
-      const r = F.renderSection(s, { vals: st.vals, ro });
+      const r = F.renderSection(s, { vals, ro });
       Object.assign(st.labels, r.labels);
       return `<h3>${esc(s.title)}</h3>${r.html}`;
     }).join('');

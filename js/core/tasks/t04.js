@@ -3,14 +3,17 @@
   'use strict';
   const S = G.SU, E = G.SE, { K, O, A, L } = G.TK;
   const T = ['A', 'B', 'C'];
+  // 指定測站與後視點名（測站為 P 時後視 Q，反之亦然；空白表以 P 為測站）
+  const stOf = v => (v.st === 'Q' ? 'Q' : 'P'), obOf = v => (stOf(v) === 'P' ? 'Q' : 'P');
+  const STN = rs => L(stOf, { cls: 'pt', rs });
 
   const task = {
     id: 4, code: '04202-1060204', title: '光線法空間點位測量', short: '空間點位', time: 80,
     intro: {
-      goal: '三角形土地界址點 A、B、C 附近有已知點 P、Q。於監評指定之測站（P 或 Q）整置經緯儀，後視另一已知點，對 A、B、C 做水平角及垂直角一測回觀測並量距，計算三點坐標、面積（坪）、內角 ∠A、B 至 C 高程差與坡度、施工基面設計高程以上多餘土方量。',
+      goal: '三角形土地界址點 A、B、C 附近有已知點 P、Q。於 P 點整置全測站（OS-105），後視 Q 點，對 A、B、C 做水平角及垂直角一測回觀測並以儀器測距，計算三點坐標、面積（坪）、內角 ∠A、B 至 C 高程差與坡度、施工基面設計高程以上多餘土方量。',
       field: [
-        '於指定測站整置經緯儀，量儀器高 i；正鏡後視另一已知點，依序照準 A、B、C 讀水平角與天頂距；倒鏡完成一測回。',
-        '量測站至 A、B、C 水平距離各兩次；若照準稜鏡須量稜鏡高 t（照準鋼釘頂時 t = 0）。',
+        '於 P 點整置全測站，以捲尺量儀器高 i（鋼釘頂至機身側面的儀器高標誌）；正鏡後視 Q，依序照準 A、B、C 讀水平角與天頂距；倒鏡完成一測回。',
+        '照準 A、B、C 稜鏡中心，以全測站測距，讀平距各兩次（斜距不可直接當作水平距離）；稜鏡高 t 直接提供。',
         '垂直角為俯角時須標明「−」符號。'
       ],
       calc: [
@@ -54,24 +57,24 @@
       },
       {
         title: '1. 水平角觀測記錄表', role: 'obs', book: true,
-        head: [['測點', '正鏡讀數', '倒鏡讀數', '正倒鏡平均值', '改正後平均值']],
+        head: [['測站', '測點', '正鏡讀數', '倒鏡讀數', '正倒鏡平均值', '改正後平均值']],
         rows: [
-          [L('後視', { cls: 'pt' }), O('S_O_L', 'dms'), O('S_O_R', 'dms'), A('S_O_M', 'dms', { book: true }), L('0°00\'00"')],
+          [STN(4), L(obOf, { cls: 'pt' }), O('S_O_L', 'dms'), O('S_O_R', 'dms'), A('S_O_M', 'dms', { book: true }), L('0°00\'00"')],
           ...T.map(p => [L(p, { cls: 'pt' }), O(`S_${p}_L`, 'dms'), O(`S_${p}_R`, 'dms'), A(`S_${p}_M`, 'dms', { book: true }), A('ang' + p, 'dms', { book: true })])
         ]
       },
       {
         title: '2~4. 水平距離、儀器高、稜鏡高', role: 'obs', book: true,
-        head: [['測點', '第一次 (m)', '第二次 (m)', '平均值 (m)', '稜鏡高 (m)']],
+        head: [['測站', '測點', '第一次 (m)', '第二次 (m)', '平均值 (m)', '稜鏡高 (m)']],
         rows: [
-          ...T.map(p => [L(p, { cls: 'pt' }), O(`d${p}1`, 'num', { d: 3 }), O(`d${p}2`, 'num', { d: 3 }), A('d' + p, 'num', { d: 3, book: true }), O('t' + p, 'num', { d: 3 })]),
-          [L('測站儀器高 i (m)', { cs: 2 }), O('iS', 'num', { d: 3 }), L('', { cs: 2 })]
+          ...T.map((p, i) => [...(i ? [] : [STN(3)]), L(p, { cls: 'pt' }), O(`d${p}1`, 'num', { d: 3 }), O(`d${p}2`, 'num', { d: 3 }), A('d' + p, 'num', { d: 3, book: true }), O('t' + p, 'num', { d: 3 })]),
+          [L(v => `${stOf(v)} 點儀器高 i (m)`, { cs: 2 }), O('iS', 'num', { d: 3 }), L('', { cs: 3 })]
         ]
       },
       {
         title: '5. 縱角觀測記錄表（俯角須標「−」）', role: 'obs', book: true,
-        head: [['測點', '正鏡讀數', '倒鏡讀數', '天頂距平均值', '垂直角']],
-        rows: T.map(p => [L(p, { cls: 'pt' }), O(`Z${p}_L`, 'dms'), O(`Z${p}_R`, 'dms'), A('Z' + p, 'dms', { book: true }), A('al' + p, 'dms', { signed: true, book: true })])
+        head: [['測站', '測點', '正鏡讀數', '倒鏡讀數', '天頂距平均值', '垂直角']],
+        rows: T.map((p, i) => [...(i ? [] : [STN(3)]), L(p, { cls: 'pt' }), O(`Z${p}_L`, 'dms'), O(`Z${p}_R`, 'dms'), A('Z' + p, 'dms', { book: true }), A('al' + p, 'dms', { signed: true, book: true })])
       },
       {
         title: '答案紙：內業計算', role: 'ans',
@@ -124,9 +127,10 @@
       const H = pts.map(Hof);
       const QH = S.rnd(Hof(Q) + S.rand(-0.3, 0.3), 3);
       const Hd = S.rnd(Math.min(...H) - S.rand(0.05, 0.5), 3);
-      const stName = S.pick(['P', 'Q']); const St = stName === 'P' ? P : Q, Ob = stName === 'P' ? Q : P, HS = stName === 'P' ? PH : QH;
+      const stName = 'P';   // 測站固定為 P、後視 Q
+      const St = stName === 'P' ? P : Q, Ob = stName === 'P' ? Q : P, HS = stName === 'P' ? PH : QH;
       const iS = S.rnd(S.rand(1.40, 1.62), 3);
-      const t = pts.map(() => S.pick([0, S.rnd(S.rand(1.3, 1.7), 3)]));
+      const t = pts.map(() => S.rnd(S.rand(1.3, 1.7), 3));   // A、B、C 均立稜鏡（以全測站測距）
       const known = { PN: P.N, PE: P.E, PH, QN: Q.N, QE: Q.E, QH, Hd, st: stName };
       const obs = {}, obsPerfect = {};
       const L0 = S.dmsToDeg(0, S.randInt(0, 6), 0), c2 = S.noise(5 * f), ie = S.noise(8);

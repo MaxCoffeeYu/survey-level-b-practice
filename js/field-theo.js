@@ -54,7 +54,8 @@
         hint: '於 B 點整置並按 POWER 開機，按 V/% 顯示天頂距：照準 A、C 點稜鏡中心，讀正倒鏡天頂距；正鏡照準 A 置零、順時針照準 C 得 ∠ABC（倒鏡完成一測回）；以捲尺量水平距 BC。'
       };
     },
-    /* 試題四：監評指定 P 或 Q 整置，後視另一點，觀測 A、B、C 水平角、垂直角並量距 */
+    /* 試題四：於 P 點整置全測站 OS-105，後視 Q，觀測 A、B、C 水平角、垂直角並以儀器測距；
+       稜鏡高直接提供（given），捲尺只用來量儀器高 */
     4() {
       const t = task(4), r = t.random('fine'), k = r.known, ob = r.obsPerfect;
       const sol = t.solve(A().makeV(Object.assign({}, k, ob))).ans;
@@ -63,12 +64,11 @@
       ['A', 'B', 'C'].forEach(p => { pts[p] = P(sol['E' + p], sol['N' + p], sol['H' + p], p, ob['t' + p]); });
       const stations = {}; stations[st] = ST(pts[st].x, pts[st].y, `${st} 點（監評指定測站，後視 ${other}）`);
       const HI = {}; HI[st] = k[st + 'H'] + ob.iS;
-      const tapes = ['A', 'B', 'C'].map(p => ({ key: 'd' + p, label: `${st} → ${p} 水平距離`, a: st, b: p }))
-        .concat([{ key: 'iS', label: `${st} 點儀器高`, special: 'inst' }], ['A', 'B', 'C'].map(p => ({ key: 't' + p, label: `${p} 點稜鏡高`, special: 'prism', p })));
+      const given = {}; ['A', 'B', 'C'].forEach(p => { given['t' + p] = ob['t' + p]; });
       return {
-        kind: 'theo', pts, stations, stationHI: HI, instH: ob.iS,
-        known: k, perfect: ob, override: {}, tapes,
-        hint: `監評指定於 ${st} 點整置並按 POWER 開機（按 V/% 顯示天頂距）：正鏡後視 ${other}，連按兩次 0 SET 置零，依序照準 A、B、C 讀水平角及天頂距，倒鏡完成一測回；以捲尺量 ${st} 至 A、B、C 水平距離各兩次，並量儀器高與稜鏡高。照準鋼釘頂之覘標時稜鏡高為 0。`
+        kind: 'theo', inst: 'OS105', pts, stations, stationHI: HI, instH: ob.iS, given,
+        known: k, perfect: ob, override: {}, tapes: [],
+        hint: `監評指定於 ${st} 點整置全測站 OS-105 並開機：正鏡後視 ${other}，連按兩次「歸零」，依序照準 A、B、C 稜鏡中心讀水平角與垂直角（天頂距），倒鏡完成一測回；照準稜鏡時按「觀測」測距，在「SHV距離」分頁讀平距，各測兩次；以捲尺量儀器高。A、B、C 稜鏡高已提供。`
       };
     }
   };
@@ -131,11 +131,11 @@
   }
   function openScope() {
     G.DT.openScope({
-      title: `經緯儀望遠鏡（${esc(fs().scene.stations[fs().cur.id].label)}）　縱絲與橫絲交點對準覘標尖端或稜鏡中心`,
+      title: `${fs().scene.inst ? '全測站 OS-105 望遠鏡' : '經緯儀望遠鏡'}（${esc(fs().scene.stations[fs().cur.id].label)}）　縱絲與橫絲交點對準覘標尖端或稜鏡中心`,
       items: scopeItems,
       buttons: '<button class="btn" id="sBook">記錄本</button>',
       bindButtons: () => { $('#sBook').onclick = () => FI().openBook(true); },
-      note: '照準後讀取 HR（或 HL）與 V 記錄。'
+      note: fs().scene.inst ? '「SHV」分頁顯示斜距，「SHV距離」分頁顯示斜距、高差、平距。照準稜鏡中心後按「觀測」測距，讀完按「停止」。' : '照準後讀取 HR（或 HL）與 V 記錄。'
     });
   }
   /** 望遠鏡中可見的目標：稜鏡（三腳架）或鋼釘上的「▼」覘標 */
@@ -170,6 +170,7 @@
   /* ---------------- 捲尺量測（最小刻劃 2mm） ---------------- */
   function tapeMenu() {
     const f = fs(), sc = f.scene;
+    if (sc.inst) return G.OS105.heightView();
     $('#ovl').innerHTML = `<div class="ovl"><div class="ovl-box">
       <div class="ovl-h"><b>捲尺量測（50m 鋼捲尺，最小刻劃 2mm）</b><button class="btn" data-close>關閉</button></div>
       <p class="note">每次量測讀數會略有差異（往返各量一次即可看出）。讀數請估讀至 mm 並記入記錄本。</p>

@@ -111,7 +111,9 @@
    * 繪製一個表格區塊
    * opt: { blank, vals, ro(def) }
    */
-  function renderSection(sec, opt = {}) {
+  function renderSection(sec0, opt = {}) {
+    // 標籤可為函式，依目前資料決定文字（如試題四的測站、後視點名）
+    const sec = Object.assign({}, sec0, { rows: sec0.rows.map(r => r.map(c => typeof c.label === 'function' ? Object.assign({}, c, { label: c.label(opt.vals || {}) }) : c)) });
     const pl = place(sec);
     const split = splitAngles(sec);
     const dmsCol = new Array(pl.nCols).fill(false);

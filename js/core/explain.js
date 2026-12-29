@@ -124,7 +124,7 @@
     const st = V('st') === 'Q' ? 'Q' : 'P', ob = st === 'P' ? 'Q' : 'P';
     let m;
     if ((m = k.match(/^(S_[OABC])_M$/))) return meanEx(m[1], V);
-    if ((m = k.match(/^ang([ABC])$/))) return X(`∠${ob}${st}${m[1]} = 照準 ${m[1]} 平均 − 後視平均`, `${d(a['S_' + m[1] + '_M'])} − ${d(a.S_O_M)}`, ['S_' + m[1] + '_M', 'S_O_M']);
+    if ((m = k.match(/^ang([ABC])$/))) return X(`∠${ob}${st}${m[1]} = 照準 ${m[1]} 平均 − ${ob} 平均`, `${d(a['S_' + m[1] + '_M'])} − ${d(a.S_O_M)}`, ['S_' + m[1] + '_M', 'S_O_M']);
     if ((m = k.match(/^d([ABC])$/))) return X('平均值 = (第一次 + 第二次) / 2', `(${n(V('d' + m[1] + '1'))} + ${n(V('d' + m[1] + '2'))}) / 2`, ['d' + m[1] + '1', 'd' + m[1] + '2']);
     if ((m = k.match(/^Z([ABC])$/))) return zenEx('Z' + m[1], V);
     if ((m = k.match(/^al([ABC])$/))) return X('垂直角 α = 90° − Z', `90° − ${d(a['Z' + m[1]])}`, ['Z' + m[1]]);
